@@ -11,37 +11,37 @@ const SENSES = [
 const sentenceSegmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter("en", { granularity: "sentence" })
   : {
-    *segment(text) {
+    *segment(text: string) {
       for (const match of text.matchAll(/.+?(?:[.!?]+["’”']*(?=\s)|$)/gu)) {
         yield { segment: match[0], index: match.index };
       }
     },
   };
-function maskInlineMarkdown(line) {
+function maskInlineMarkdown(line: string) {
   // Keep UTF-16 offsets intact so the results can be applied to the source editor.
-  const blank = (text) => " ".repeat(text.length);
+  const blank = (text: string) => " ".repeat(text.length);
   const marker = "\uE000";
-  const hide = (text) => marker.repeat(text.length);
+  const hide = (text: string) => marker.repeat(text.length);
   return line
     .replace(/(`+).*?\1(?!`)/g, hide)
     .replace(/!\[\[[^\]]*\]\]|!\[[^\]]*\]\([^)]*\)/g, hide)
-    .replace(/\[\[([^\]\n]*)\]\]/g, (text, inside) => {
+    .replace(/\[\[([^\]\n]*)\]\]/g, (text, inside: string) => {
       const alias = inside.lastIndexOf("|");
       if (alias < 0) return blank("[[") + inside.replace(/[#^]/g, " ") + blank("]]");
       return " ".repeat(3 + alias) + inside.slice(alias + 1) + blank("]]");
     })
     .replace(/\[([^\]\n]*)\]\((?:[^()\n]|\([^()\n]*\))*\)/g,
-      (text, label) => " " + label + " ".repeat(text.length - label.length - 1))
+      (text, label: string) => " " + label + " ".repeat(text.length - label.length - 1))
     .replace(/https?:\/\/[^\s<>]*[^\s<>.,!?;:)'"]/gi, hide)
     .replace(/<\/?[a-z][^>]*>/gi, blank)
     .replace(/^\s{0,3}(?:#{1,6}\s+|(?:>\s*)+|(?:[-+*]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)/, blank)
     .replace(/[*_~]/g, " ");
 }
 
-function* proseBlocks(source) {
+function* proseBlocks(source: string) {
   let offset = 0;
   let blockStart = 0;
-  let lines = [];
+  let lines: string[] = [];
   let fence = null;
   let frontmatter = false;
   for (const rawLine of source.split("\n")) {
@@ -73,7 +73,7 @@ function* proseBlocks(source) {
   if (lines.length) yield { offset: blockStart, text: lines.join(" ") };
 }
 
-function sentenceSpans(source) {
+function sentenceSpans(source: string) {
   const spans = [];
   for (const block of proseBlocks(source)) {
     const splitText = block.text.replace(/\b(Mr|Mrs|Ms|Dr|Prof|Gen|Capt)\./g, "$1\uE001");

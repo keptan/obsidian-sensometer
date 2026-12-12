@@ -1,19 +1,25 @@
-import { sentenceSpans, SENSES } from "./analysis.js";
+import { sentenceSpans, SENSES } from "./analysis.ts";
 import model from "./model.json" with { type: "json" };
 import features from "./features.bin";
+
+export type Prediction = { strongest: number; score: number } | null;
+export type Predictions = Map<string, Prediction>;
+export type Summary = ReturnType<typeof summarize>;
 
 const width = 24;
 const vocabulary = new Map(model.terms.split(" ").map((term, index) => [term, index]));
 
-function lookup(word) {
-  if (vocabulary.has(word)) return vocabulary.get(word);
+function lookup(word: string) {
+  const exact = vocabulary.get(word);
+  if (exact !== undefined) return exact;
   for (const suffix of ["ies", "ing", "ed", "es", "s", "ly"]) {
     if (!word.endsWith(suffix)) continue;
     const stem = word.slice(0, -suffix.length);
     const forms = [stem, stem + "e", stem + "y"];
     if (stem.length > 2 && stem.at(-1) === stem.at(-2)) forms.push(stem.slice(0, -1));
     for (const form of forms) {
-      if (vocabulary.has(form)) return vocabulary.get(form);
+      const index = vocabulary.get(form);
+      if (index !== undefined) return index;
     }
   }
   return vocabulary.size;
@@ -21,7 +27,7 @@ function lookup(word) {
 
 // The last row represents an unknown word. Quantization scales are folded into
 // the output weights, so the hot path only reads bytes from the feature table.
-export function classify(text) {
+export function classify(text: string): Prediction {
   const tokens = (text.toLowerCase().match(/[a-z]+/g) ?? []).slice(0, 128);
   if (!tokens.length) return null;
   const pooled = new Float64Array(width * 3);
@@ -55,7 +61,7 @@ export function classify(text) {
   return strongest < 0 ? null : { strongest, score };
 }
 
-export function analyze(source, cache = new Map()) {
+export function analyze(source: string, cache: Predictions = new Map()) {
   const spans = sentenceSpans(source);
   for (const { text } of spans) {
     if (!cache.has(text)) cache.set(text, classify(text));
@@ -63,10 +69,10 @@ export function analyze(source, cache = new Map()) {
   return summarize(spans, cache);
 }
 
-export function summarize(spans, cache) {
+export function summarize(spans: ReturnType<typeof sentenceSpans>, cache: Predictions) {
   const sentences = [];
   const counts = SENSES.map(() => 0);
-  const current = new Set();
+  const current = new Set<string>();
   for (const { from, to, text } of spans) {
     current.add(text);
     const result = cache.get(text);

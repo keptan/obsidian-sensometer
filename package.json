@@ -7,7 +7,8 @@
     "test": "node --test",
     "lint": "eslint .",
     "version": "node scripts/version.mjs && git add manifest.json versions.json",
-    "check": "node scripts/version.mjs --check && npm run build && npm run lint && npm test"
+    "check": "node scripts/version.mjs --check && npm run typecheck && npm run build && npm run lint && npm test",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

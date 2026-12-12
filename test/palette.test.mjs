@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readPalette } from "../src/palette.js";
+import { readPalette } from "../src/palette.ts";
 
 function rule(selectorText, properties) {
   const names = Object.keys(properties);

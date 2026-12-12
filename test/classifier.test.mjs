@@ -5,7 +5,7 @@ import { build } from "esbuild";
 
 const bundle = await build({
   absWorkingDir: fileURLToPath(new URL("..", import.meta.url)),
-  entryPoints: ["src/classifier.js"], bundle: true, format: "esm", write: false,
+  entryPoints: ["src/classifier.ts"], bundle: true, format: "esm", write: false,
   platform: "browser", loader: { ".bin": "binary" },
 });
 const { analyze, classify } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));

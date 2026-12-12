@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Text } from "@codemirror/state";
-import { lineCues, overviewTicks } from "../src/overview.js";
+import { lineCues, overviewTicks } from "../src/overview.ts";
 
 test("keeps the highest score on each line, including multiline sentences", () => {
   const doc = Text.of(["One. Two", "more."]);

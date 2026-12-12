@@ -1,19 +1,26 @@
+import type { App, DropdownComponent, SettingDefinitionItem } from "obsidian";
+import type { Extension } from "@codemirror/state";
+import type { ViewUpdate } from "@codemirror/view";
+import type { Predictions, Summary } from "./classifier.ts";
 import { MarkdownView, Modal, Notice, Plugin as ObsidianPlugin, PluginSettingTab, debounce, normalizePath } from "obsidian";
 import { Facet, StateEffect } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin } from "@codemirror/view";
-import { SENSES, sentenceSpans } from "./analysis.js";
-import { analyze, summarize } from "./classifier.js";
-import { readPalette } from "./palette.js";
-import { lineCues, overviewTicks } from "./overview.js";
+import { SENSES, sentenceSpans } from "./analysis.ts";
+import { analyze, summarize } from "./classifier.ts";
+import { readPalette } from "./palette.ts";
+import { lineCues, overviewTicks } from "./overview.ts";
 
-import { Runner } from "./runner.js";
+import { Runner } from "./runner.ts";
 
-const predictionsUpdated = StateEffect.define();
+const predictionsUpdated = StateEffect.define<boolean>();
 const modelKey = "sensometer-local-model";
 const DEFAULTS = { enabled: true, text: true, overview: true, palette: "" };
-const editorOptions = Facet.define({ combine: (values) => values[0] ?? DEFAULTS });
+type Settings = typeof DEFAULTS;
+type EditorOptions = Settings & { runner?: Runner | null };
+type Palette = Record<string, string>;
+const editorOptions = Facet.define<EditorOptions, EditorOptions>({ combine: (values) => values[0] ?? DEFAULTS });
 
-function visibleDecorations(view, result, options) {
+function visibleDecorations(view: EditorView, result: Summary, options: EditorOptions) {
   if (!options.text) return Decoration.none;
   const ranges = [];
   const cues = result.sentences;
@@ -39,7 +46,10 @@ function visibleDecorations(view, result, options) {
 }
 
 class SensoryBreakdown extends Modal {
-  constructor(app, result, palette) {
+  result: Summary;
+  palette: Palette;
+
+  constructor(app: App, result: Summary, palette: Palette) {
     super(app);
     this.result = result;
     this.palette = palette;
@@ -66,16 +76,20 @@ class SensoryBreakdown extends Modal {
 }
 
 class SensometerSettings extends PluginSettingTab {
-  constructor(app, plugin) {
+  sensometer: Sensometer;
+
+  constructor(app: App, plugin: Sensometer) {
     super(app, plugin);
     this.sensometer = plugin;
   }
 
-  setControlValue(key, value) {
-    return this.sensometer.changeSettings({ [key]: value });
+  setControlValue(key: string, value: unknown) {
+    if ((key === "text" || key === "overview") && typeof value === "boolean") {
+      return this.sensometer.changeSettings({ [key]: value });
+    }
   }
 
-  getSettingDefinitions() {
+  getSettingDefinitions(): SettingDefinitionItem[] {
     const plugin = this.sensometer;
     return [
       {
@@ -86,7 +100,9 @@ class SensometerSettings extends PluginSettingTab {
             menu.addOption("compact", "Compact (included)");
             menu.addOption("bge", "Contextual (download)");
             menu.setValue(plugin.model);
-            menu.onChange((choice) => plugin.chooseModel(choice, true));
+            menu.onChange((choice) => {
+              if (choice === "compact" || choice === "bge") return plugin.chooseModel(choice, true);
+            });
             plugin.modelMenu = menu;
           });
           return () => { plugin.modelMenu = null; };
@@ -139,14 +155,27 @@ class SensometerSettings extends PluginSettingTab {
 }
 
 export default class Sensometer extends ObsidianPlugin {
+  settings = { ...DEFAULTS };
+  pendingSave = Promise.resolve();
+  model: "compact" | "bge" = "compact";
+  modelMenu: DropdownComponent | null = null;
+  runner: Runner | null = null;
+  loading: Runner | null = null;
+  downloadNotice: Notice | null = null;
+  highlighter!: Extension;
+  palette: Palette = {};
+  extensions: Extension[] = [];
+  ribbon!: HTMLElement;
+
   async onload() {
-    const stored = (await this.loadData()) ?? {};
-    this.settings = { ...DEFAULTS };
-    for (const key of Object.keys(DEFAULTS)) {
-      if (typeof stored[key] === typeof DEFAULTS[key]) this.settings[key] = stored[key];
+    const stored: unknown = await this.loadData();
+    if (stored && typeof stored === "object") {
+      for (const key of ["enabled", "text", "overview"] as const) {
+        const value: unknown = Reflect.get(stored, key);
+        if (typeof value === "boolean") this.settings[key] = value;
+      }
+      if ("palette" in stored && typeof stored.palette === "string") this.settings.palette = stored.palette;
     }
-    this.pendingSave = Promise.resolve();
-    this.model = "compact";
     this.register(() => {
       this.downloadNotice?.hide();
       this.loading?.close();
@@ -154,7 +183,6 @@ export default class Sensometer extends ObsidianPlugin {
     });
     this.highlighter = this.editorExtension();
     this.palette = await this.themePalette(this.settings.palette);
-    this.extensions = [];
     this.ribbon = this.addRibbonIcon("scan-eye", "Toggle sensory coloring", () => this.toggleColoring());
     this.refreshEditors();
     this.registerEditorExtension(this.extensions);
@@ -183,7 +211,7 @@ export default class Sensometer extends ObsidianPlugin {
           return;
         }
         const spans = sentenceSpans(source);
-        const predictions = new Map();
+        const predictions: Predictions = new Map();
         const progress = new Notice("Analyzing sensory detail…", 0);
         try {
           for (const { text } of spans) {
@@ -200,7 +228,7 @@ export default class Sensometer extends ObsidianPlugin {
     });
   }
 
-  async chooseModel(choice, allowDownload) {
+  async chooseModel(choice: "compact" | "bge", allowDownload: boolean) {
     this.downloadNotice?.hide();
     this.loading?.close();
     this.loading = null;
@@ -219,7 +247,7 @@ export default class Sensometer extends ObsidianPlugin {
       void this.chooseModel("compact", false);
     });
     this.loading = runner;
-    let progress;
+    let progress: Notice | undefined;
     try {
       await runner.start(allowDownload, () => {
         progress = this.downloadNotice = new Notice("Downloading the contextual model…", 0);
@@ -256,19 +284,19 @@ export default class Sensometer extends ObsidianPlugin {
     } catch {
       // The current theme still supplies a palette if the themes folder is unavailable.
     }
-    return new Map();
+    return new Map<string, string>();
   }
 
-  async themePalette(name) {
+  async themePalette(name: string): Promise<Palette> {
     if (!name) return {};
     const directory = (await this.installedThemes()).get(name);
     if (!directory) return {};
     try {
       const css = await this.app.vault.adapter.read(normalizePath(`${directory}/theme.css`));
       // Never attach the stylesheet. Only extract supported literal color values.
-      const stylesheet = new activeWindow.CSSStyleSheet();
+      const stylesheet = new CSSStyleSheet();
       stylesheet.replaceSync(css);
-      return readPalette(stylesheet.cssRules, (value) => activeWindow.CSS.supports("color", value));
+      return readPalette(stylesheet.cssRules, (value) => CSS.supports("color", value));
     } catch {
       return {};
     }
@@ -276,16 +304,23 @@ export default class Sensometer extends ObsidianPlugin {
 
   editorExtension() {
     return ViewPlugin.fromClass(class {
-      constructor(view) {
-        this.cache = new Map();
-        this.generation = 0;
-        this.schedule = debounce((generation) => {
+      cache: Predictions = new Map();
+      generation = 0;
+      spans: ReturnType<typeof sentenceSpans> = [];
+      lineCues: ReturnType<typeof lineCues> = [];
+      result!: Summary;
+      decorations = Decoration.none;
+      track?: HTMLElement;
+      schedule;
+
+      constructor(view: EditorView) {
+        this.schedule = debounce((generation: number) => {
           void this.predict(view, generation);
         }, 180, true);
         this.refresh(view, true);
       }
 
-      async predict(view, generation) {
+      async predict(view: EditorView, generation: number) {
         const { runner } = view.state.facet(editorOptions);
         if (!runner || generation !== this.generation) return;
         const missing = [...new Set(this.spans.map(span => span.text))].filter(text => !this.cache.has(text));
@@ -304,7 +339,7 @@ export default class Sensometer extends ObsidianPlugin {
         }
       }
 
-      update(update) {
+      update(update: ViewUpdate) {
         const before = update.startState.facet(editorOptions);
         const after = update.state.facet(editorOptions);
         const changed = before.runner !== after.runner;
@@ -320,7 +355,7 @@ export default class Sensometer extends ObsidianPlugin {
         if (update.geometryChanged) this.measureOverview(update.view);
       }
 
-      refresh(view, needsAnalysis) {
+      refresh(view: EditorView, needsAnalysis: boolean) {
         const options = view.state.facet(editorOptions);
         if (needsAnalysis) {
           this.generation++;
@@ -348,7 +383,7 @@ export default class Sensometer extends ObsidianPlugin {
         this.measureOverview(view);
       }
 
-      measureOverview(view) {
+      measureOverview(view: EditorView) {
         const track = this.track;
         if (!track) return;
         view.requestMeasure({
@@ -419,7 +454,7 @@ export default class Sensometer extends ObsidianPlugin {
     return this.changeSettings({ enabled: !this.settings.enabled });
   }
 
-  async changeSettings(patch) {
+  async changeSettings(patch: Partial<Settings>) {
     Object.assign(this.settings, patch);
     const saved = this.saveSettings();
 

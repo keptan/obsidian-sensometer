@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createKernel } from "../src/dot.js";
+import { createKernel } from "../src/dot.ts";
 
 for (const width of [768, 3072]) {
   test(`signed dot product at width ${width}`, () => {

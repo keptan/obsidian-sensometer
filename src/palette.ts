@@ -8,12 +8,14 @@ const SENSE_COLORS = {
   kinesthesis: "cyan",
 };
 
-function readPalette(rules, supportsColor) {
-  const common = new Map();
-  const light = new Map();
-  const dark = new Map();
+function readPalette(rules: CSSRuleList, supportsColor: (color: string) => boolean) {
+  const common = new Map<string, string>();
+  const light = new Map<string, string>();
+  const dark = new Map<string, string>();
 
-  for (const { selectorText, style } of rules) {
+  for (const rule of rules) {
+    if (!("selectorText" in rule) || !("style" in rule)) continue;
+    const { selectorText, style } = rule as CSSStyleRule;
     if (!selectorText || !style) continue;
     for (const selector of selectorText.split(",").map((value) => value.trim())) {
       const targets = /^(?:body|html|:root)$/.test(selector) ? common
@@ -28,10 +30,10 @@ function readPalette(rules, supportsColor) {
     }
   }
 
-  function expand(value, variables, visited) {
+  function expand(value: string | undefined, variables: Map<string, string>, visited: Set<string>): string {
     if (!value || visited.size > 12) return "";
     return value.replace(/var\(\s*(--[\w-]+)(?:\s*,\s*([^()]*))?\s*\)/g,
-      (reference, name, fallback) => {
+      (reference, name: string, fallback?: string) => {
         if (!visited.has(name)) {
           const resolved = expand(variables.get(name), variables, new Set([...visited, name]));
           if (resolved && !resolved.includes("var(")) return resolved;
@@ -40,7 +42,7 @@ function readPalette(rules, supportsColor) {
       });
   }
 
-  function literalColor(value, variables, name) {
+  function literalColor(value: string | undefined, variables: Map<string, string>, name: string) {
     const color = expand(value, variables, new Set([name]));
     // Filter out declarations, URLs, and contextual functions before color validation.
     return /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?|oklch|oklab|lch|lab|color-mix)\([\w#.%+/,()\s-]+\))$/i.test(color)
@@ -48,8 +50,8 @@ function readPalette(rules, supportsColor) {
       && supportsColor(color) ? color : undefined;
   }
 
-  const props = {};
-  for (const [scheme, overrides] of [["light", light], ["dark", dark]]) {
+  const props: Record<string, string> = {};
+  for (const [scheme, overrides] of [["light", light], ["dark", dark]] as const) {
     const variables = new Map([...common, ...overrides]);
     for (const [sense, color] of Object.entries(SENSE_COLORS)) {
       const name = `--color-${color}`;

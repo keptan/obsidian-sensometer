@@ -10,13 +10,13 @@ const common = {
 };
 const worker = await build({
   ...common,
-  entryPoints: ["src/worker.js"],
+  entryPoints: ["src/worker.ts"],
   format: "iife",
   write: false,
 });
 await build({
   ...common,
-  entryPoints: ["src/main.js"],
+  entryPoints: ["src/main.ts"],
   format: "cjs",
   plugins: [{
     name: "embedded-worker",

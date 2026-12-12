@@ -47,7 +47,7 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
   };
   const module = {};
   runInNewContext(readFileSync(new URL("../main.js", import.meta.url), "utf8"), {
-    module, crypto: globalThis.crypto, indexedDB, Worker, atob, TextDecoder,
+    module, ArrayBuffer, crypto: globalThis.crypto, indexedDB, Worker, atob, TextDecoder,
     URL: { createObjectURL: () => "blob:test", revokeObjectURL() {} },
     Blob: class { constructor(parts) { script = parts[0]; } },
     require: name => name === "obsidian" ? obsidian : require(name),

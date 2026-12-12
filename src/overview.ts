@@ -1,6 +1,12 @@
+import type { Text } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import type { Summary } from "./classifier.ts";
+
+type LineCue = { from: number; sense: number; score: number };
+
 // Choose one color per source line, even when several words or sentences share it.
-export function lineCues(doc, cues) {
-  const lines = new Map();
+export function lineCues(doc: Text, cues: Summary["sentences"]) {
+  const lines = new Map<number, LineCue>();
   for (const cue of cues) {
     const first = doc.lineAt(cue.from).number;
     const last = doc.lineAt(cue.to - 1).number;
@@ -15,11 +21,11 @@ export function lineCues(doc, cues) {
 }
 
 // There may be many more source lines than available pixels in a long note.
-export function overviewTicks(view, cues, trackHeight) {
+export function overviewTicks(view: EditorView, cues: LineCue[], trackHeight: number) {
   const slots = Math.floor(trackHeight / 2);
   if (!slots) return [];
   const height = Math.max(1, view.contentHeight);
-  const ticks = new Map();
+  const ticks = new Map<number, LineCue>();
   for (const cue of cues) {
     const fraction = view.lineBlockAt(cue.from).top / height;
     const slot = Math.min(slots - 1, Math.max(0, Math.floor(fraction * slots)));

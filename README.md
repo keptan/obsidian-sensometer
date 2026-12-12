@@ -16,4 +16,4 @@ Both models analyze English prose locally. No note text is sent anywhere.
 
 Requires Obsidian 1.13 or later. Copy `main.js`, `manifest.json`, and `styles.css` from the latest release into `.obsidian/plugins/sensometer/` in your vault, then enable Sensometer under **Community plugins**.
 
-To build from source, run `npm ci` and `npm run build`. See [NOTICE.md](NOTICE.md) for model and dataset credits.
+To build from source with Node.js 24, run `npm ci --ignore-scripts` and `npm run check`. See [NOTICE.md](NOTICE.md) for model and dataset credits.

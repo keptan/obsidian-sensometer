@@ -1,7 +1,7 @@
 // One SIMD dot product of signed byte weights and signed 16-bit activations.
 // The encoder's dense layers have widths 768 and 3072, both multiples of 32.
 // Emit the tiny module locally so the full kernel is reviewable without a compiler.
-function unsigned(value) {
+function unsigned(value: number) {
   const bytes = [];
   while (value >= 128) {
     bytes.push((value & 127) | 128);
@@ -10,14 +10,14 @@ function unsigned(value) {
   return [...bytes, value];
 }
 
-function section(id, payload) {
+function section(id: number, payload: number[]) {
   return [id, ...unsigned(payload.length), ...payload];
 }
 
 function dotModule() {
-  const get = index => [0x20, index];
-  const set = index => [0x21, index];
-  const simd = opcode => [0xfd, ...unsigned(opcode)];
+  const get = (index: number) => [0x20, index];
+  const set = (index: number) => [0x21, index];
+  const simd = (opcode: number) => [0xfd, ...unsigned(opcode)];
   const body = [
     1, 1, 0x7b, // One v128 accumulator, initially zero
     0x03, 0x40, // loop
@@ -53,14 +53,15 @@ function dotModule() {
   ]);
 }
 
-export function createKernel(bytes) {
+export function createKernel(bytes: number) {
   const size = bytes + 6144;
   if (typeof WebAssembly !== "undefined") {
     try {
       const memory = new WebAssembly.Memory({ initial: Math.ceil(size / 65536) });
       const module = new WebAssembly.Module(dotModule());
       const { dot } = new WebAssembly.Instance(module, { m: { b: memory } }).exports;
-      return { buffer: memory.buffer, dot };
+      if (typeof dot !== "function") throw new Error("Missing dot product");
+      return { buffer: memory.buffer, dot: dot as (offset: number, input: number, length: number) => number };
     } catch {
       // WebViews without SIMD use the equivalent scalar loop.
     }
@@ -68,7 +69,7 @@ export function createKernel(bytes) {
   const buffer = new ArrayBuffer(size);
   const weights = new Int8Array(buffer);
   const values = new Int16Array(buffer);
-  function dot(offset, input, length) {
+  function dot(offset: number, input: number, length: number) {
     let sum = 0;
     for (let i = 0; i < length; i++) sum += weights[offset + i] * values[input / 2 + i];
     return sum;

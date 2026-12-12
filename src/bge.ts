@@ -1,14 +1,15 @@
 import model from "../weights/index.json" with { type: "json" };
-import norms from "../weights/norms.json" with { type: "json" };
+import ratings from "../weights/norms.json" with { type: "json" };
 import vocab from "../weights/vocab.txt";
 import adapter from "../weights/adapter.bin";
-import { createKernel } from "./dot.js";
+import { createKernel } from "./dot.ts";
 
+const norms: Record<string, number[]> = ratings;
 const dictionary = new Map(vocab.trimEnd().split("\n").map((word, i) => [word, i]));
 const width = 768;
 const headSize = 64;
 
-function tokenize(text) {
+function tokenize(text: string) {
   const ids = [101];
   const normalized = text.toLowerCase().normalize("NFD").replace(/\p{Mn}/gu, "");
   for (const word of normalized.match(/[\p{L}]+|[\p{N}]+|[^\s\p{L}\p{N}]/gu) ?? []) {
@@ -18,8 +19,9 @@ function tokenize(text) {
       let end = word.length;
       for (; end > start; end--) {
         const token = (start ? "##" : "") + word.slice(start, end);
-        if (dictionary.has(token)) {
-          pieces.push(dictionary.get(token));
+        const id = dictionary.get(token);
+        if (id !== undefined) {
+          pieces.push(id);
           break;
         }
       }
@@ -33,7 +35,7 @@ function tokenize(text) {
   return [...ids.slice(0, 255), 102];
 }
 
-function sensoryFeatures(text) {
+function sensoryFeatures(text: string) {
   const features = new Float32Array(18);
   for (const word of text.toLowerCase().match(/\p{L}+/gu) ?? []) {
     if (!Object.hasOwn(norms, word)) continue;
@@ -49,7 +51,7 @@ function sensoryFeatures(text) {
   return features;
 }
 
-function normalize(input, scale, bias, residual) {
+function normalize(input: Float32Array, scale: Float32Array, bias: Float32Array, residual?: Float32Array) {
   for (let offset = 0; offset < input.length; offset += width) {
     let sum = 0;
     let squares = 0;
@@ -67,7 +69,7 @@ function normalize(input, scale, bias, residual) {
   return input;
 }
 
-function attention(query, key, value) {
+function attention(query: Float32Array, key: Float32Array, value: Float32Array) {
   const count = key.length / width;
   const scores = new Float32Array(count);
   const context = new Float32Array(query.length);
@@ -97,37 +99,39 @@ function attention(query, key, value) {
 
 // The offsets describe only the checksum-pinned Xenova ONNX file. Read its
 // numeric tensors as data. No code or graph instructions come from the network.
-export function createEncoder(bytes) {
+export function createEncoder(bytes: ArrayBuffer) {
   if (bytes.byteLength !== model.size) throw new Error("Incorrect BGE model size");
   const scratch = Math.ceil(bytes.byteLength / 4) * 4;
   const { buffer, dot } = createKernel(scratch);
   const inputs = new Int16Array(buffer, scratch, 3072);
-  const tensors = {};
+  const tensors: Record<string, Float32Array> = {};
+  const matrices: Record<string, { offset: number; rows: number; cols: number; scale: Float32Array }> = {};
+  const embeddings: Record<string, { values: Uint8Array; zero: number; scale: number }> = {};
   const signed = new Int8Array(bytes);
   const packed = new Int8Array(buffer);
-  const floats = (start, length) => new Float32Array(bytes.slice(start, start + length * 4));
+  const floats = (start: number, length: number) => new Float32Array(bytes.slice(start, start + length * 4));
   for (const [name, [offset, cols, rows, scaling, zero]] of Object.entries(model.tensors)) {
     if (!rows) {
       tensors[name] = floats(offset, cols);
     } else if (zero !== undefined) {
       const values = new Uint8Array(buffer, offset, cols * rows);
       values.set(new Uint8Array(bytes, offset, values.length));
-      tensors[name] = { values, zero, scale: scaling };
+      embeddings[name] = { values, zero, scale: scaling };
     } else {
       const scale = floats(scaling, rows);
       // Convert ONNX input-major matrices into contiguous dot products.
       for (let row = 0; row < rows; row++) {
         for (let i = 0; i < cols; i++) packed[offset + row * cols + i] = signed[offset + i * rows + row];
       }
-      tensors[name] = { offset, rows, cols, scale };
+      matrices[name] = { offset, rows, cols, scale };
     }
   }
   for (const [name, offset] of Object.entries(model.adapter)) {
     tensors[name] = new Float32Array(adapter.buffer, adapter.byteOffset + offset, 8 * width);
   }
 
-  function dense(x, name) {
-    const { offset, rows, cols, scale } = tensors[name + ".weight"];
+  function dense(x: Float32Array, name: string) {
+    const { offset, rows, cols, scale } = matrices[name + ".weight"];
     const bias = tensors[name + ".bias"];
     const left = tensors[name + ".left"];
     const right = tensors[name + ".right"];
@@ -153,15 +157,15 @@ export function createEncoder(bytes) {
     return out;
   }
 
-  function layerNorm(x, name, residual) {
+  function layerNorm(x: Float32Array, name: string, residual?: Float32Array) {
     return normalize(x, tensors[name + ".weight"], tensors[name + ".bias"], residual);
   }
 
-  return function classify(text) {
+  return function classify(text: string) {
     const ids = tokenize(text);
-    let x = new Float32Array(ids.length * width);
+    let x: Float32Array = new Float32Array(ids.length * width);
     for (const kind of ["word", "position", "token_type"]) {
-      const table = tensors["embeddings." + kind + "_embeddings.weight"];
+      const table = embeddings["embeddings." + kind + "_embeddings.weight"];
       for (let t = 0; t < ids.length; t++) {
         const row = kind === "word" ? ids[t] : kind === "position" ? t : 0;
         for (let j = 0; j < width; j++) {
