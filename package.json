@@ -1,0 +1,25 @@
+{
+  "name": "sensometer",
+  "version": "0.3.0",
+  "private": true,
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "test": "node --test",
+    "lint": "eslint .",
+    "version": "node scripts/version.mjs && git add manifest.json versions.json",
+    "check": "node scripts/version.mjs --check && npm run build && npm run lint && npm test"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12",
+    "eslint": "9.39.5",
+    "eslint-plugin-obsidianmd": "0.4.1",
+    "obsidian": "1.13.1",
+    "typescript": "5.9.3"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@codemirror/state": "6.5.0",
+    "@codemirror/view": "6.38.6"
+  },
+  "type": "module"
+}

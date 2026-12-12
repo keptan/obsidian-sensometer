@@ -1,0 +1,109 @@
+.sensometer-sight {
+  --sensometer-base: var(--color-blue, var(--text-normal));
+  --sensometer-light: var(--sensometer-sight-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-sight-dark, var(--sensometer-base));
+}
+
+.sensometer-sound {
+  --sensometer-base: var(--color-purple, var(--text-normal));
+  --sensometer-light: var(--sensometer-sound-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-sound-dark, var(--sensometer-base));
+}
+
+.sensometer-smell {
+  --sensometer-base: var(--color-green, var(--text-normal));
+  --sensometer-light: var(--sensometer-smell-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-smell-dark, var(--sensometer-base));
+}
+
+.sensometer-taste {
+  --sensometer-base: var(--color-orange, var(--text-normal));
+  --sensometer-light: var(--sensometer-taste-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-taste-dark, var(--sensometer-base));
+}
+
+.sensometer-touch {
+  --sensometer-base: var(--color-pink, var(--text-normal));
+  --sensometer-light: var(--sensometer-touch-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-touch-dark, var(--sensometer-base));
+}
+
+.sensometer-body {
+  --sensometer-base: var(--color-yellow, var(--text-normal));
+  --sensometer-light: var(--sensometer-body-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-body-dark, var(--sensometer-base));
+}
+
+.theme-light .sensometer-cue {
+  --sensometer-color: var(--sensometer-light);
+  --sensometer-color-weight: 55%;
+}
+
+.theme-dark .sensometer-cue {
+  --sensometer-color: var(--sensometer-dark);
+  --sensometer-color-weight: 78%;
+}
+
+.sensometer-cue,
+.markdown-source-view .cm-editor .sensometer-cue,
+.markdown-source-view .cm-editor .sensometer-cue span {
+  color: var(--sensometer-color, var(--sensometer-base));
+  color: color-mix(in srgb, var(--sensometer-color, var(--sensometer-base)) var(--sensometer-color-weight, 65%), var(--text-normal));
+}
+
+.clickable-icon.sensometer-ribbon-active {
+  color: var(--interactive-accent);
+}
+
+.sensometer-palette-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 0.8em;
+  margin-top: 0.5em;
+}
+
+.sensometer-breakdown {
+  padding: 0;
+  list-style: none;
+}
+
+.sensometer-breakdown li {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  padding-block: 0.25em;
+}
+
+.sensometer-count {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.cm-editor:has(> .sensometer-overview) {
+  position: relative;
+}
+
+.sensometer-overview {
+  position: absolute;
+  inset-block-start: var(--sensometer-overview-top, 0px);
+  inset-inline-end: max(2px, var(--sensometer-scrollbar-width, 0px));
+  block-size: var(--sensometer-overview-height, 100%);
+  z-index: 2;
+  width: 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sensometer-tick {
+  position: absolute;
+  inset-block-start: var(--sensometer-tick-top);
+  width: 100%;
+  height: var(--sensometer-tick-size);
+  background-color: currentColor;
+}
+
+.sensometer-kinesthesis {
+  --sensometer-base: var(--color-cyan, var(--text-normal));
+  --sensometer-light: var(--sensometer-kinesthesis-light, var(--sensometer-base));
+  --sensometer-dark: var(--sensometer-kinesthesis-dark, var(--sensometer-base));
+}
