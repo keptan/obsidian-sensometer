@@ -1,7 +1,7 @@
 {
   "id": "sensometer",
   "name": "Sensometer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "minAppVersion": "1.13.0",
   "description": "Color sentences and scrollbar markers by the senses they evoke in English prose, entirely offline.",
   "author": "Sensometer contributors",
