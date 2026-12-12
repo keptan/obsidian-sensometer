@@ -408,6 +408,9 @@ export default class Sensometer extends ObsidianPlugin {
     if (enabled && (this.settings.text || this.settings.overview)) {
       const style = Object.entries(this.palette).map(([key, value]) => `${key}: ${value}`).join("; ");
       if (style) this.extensions.push(EditorView.editorAttributes.of({ style }));
+      if (this.settings.overview) {
+        this.extensions.push(EditorView.editorAttributes.of({ class: "sensometer-overview-enabled" }));
+      }
       this.extensions.push(editorOptions.of({ ...this.settings, runner: this.runner }), this.highlighter);
     }
   }

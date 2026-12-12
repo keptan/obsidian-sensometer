@@ -44,11 +44,16 @@
   --sensometer-color-weight: 78%;
 }
 
+@supports (color: color-mix(in srgb, black, white)) {
+  .sensometer-cue {
+    --sensometer-mixed: color-mix(in srgb, var(--sensometer-color, var(--sensometer-base)) var(--sensometer-color-weight, 65%), var(--text-normal));
+  }
+}
+
 .sensometer-cue,
 .markdown-source-view .cm-editor .sensometer-cue,
 .markdown-source-view .cm-editor .sensometer-cue span {
-  color: var(--sensometer-color, var(--sensometer-base));
-  color: color-mix(in srgb, var(--sensometer-color, var(--sensometer-base)) var(--sensometer-color-weight, 65%), var(--text-normal));
+  color: var(--sensometer-mixed, var(--sensometer-color, var(--sensometer-base)));
 }
 
 .clickable-icon.sensometer-ribbon-active {
@@ -79,7 +84,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cm-editor:has(> .sensometer-overview) {
+.cm-editor.sensometer-overview-enabled {
   position: relative;
 }
 
