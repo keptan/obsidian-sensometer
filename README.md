@@ -1,5 +1,8 @@
 # Sensometer
 
+<img width="890" height="349" alt="image" src="https://github.com/user-attachments/assets/e09991dd-6e15-4c9b-9b04-4cc60c6de709" />
+
+
 Sensometer colors sentences in the Obsidian editor by the sense they evoke. The scrollbar shows where those details cluster, so you can spot a page of visual description that goes by without a sound.
 
 It recognizes sight, sound, smell, taste, touch, internal sensation, and kinesthesis (the feeling of movement). Each sentence gets one color at most. Hover over it to see the label, or run **Show sensory breakdown** for a count by sense. Your Markdown stays unchanged.
