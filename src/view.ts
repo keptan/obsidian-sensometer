@@ -58,8 +58,8 @@ export class SensoryMap extends ItemView {
     this.noteTitle = root.createDiv({ cls: "sensometer-title" });
     const legend = root.createDiv({ cls: "sensometer-legend" });
     this.buttons = SENSES.map(({ id, label }, i) => {
-      const button = legend.createEl("button", { cls: "clickable-icon sensometer-key", attr: { "aria-pressed": "false" } });
-      button.createSpan({ cls: "sensometer-dot sensometer-cue sensometer-" + id });
+      const button = legend.createEl("button", { cls: ["clickable-icon", "sensometer-key"], attr: { "aria-pressed": "false" } });
+      button.createSpan({ cls: ["sensometer-dot", "sensometer-cue", "sensometer-" + id] });
       button.createSpan({ text: label });
       this.registerDomEvent(button, "pointerenter", event => {
         if (event.pointerType === "mouse") this.isolate(i);
@@ -76,7 +76,7 @@ export class SensoryMap extends ItemView {
       "aria-valuemin": "1", "aria-valuemax": "1", "aria-valuenow": "1",
     } });
     this.svg = this.plot.createSvg("svg", { attr: { preserveAspectRatio: "none", "aria-hidden": "true" } });
-    this.paths = SENSES.map(({ id }) => this.svg.createSvg("path", { cls: "sensometer-cue sensometer-" + id }));
+    this.paths = SENSES.map(({ id }) => this.svg.createSvg("path", { cls: ["sensometer-cue", "sensometer-" + id] }));
     this.viewport = this.plot.createDiv({ cls: "sensometer-viewport" });
     this.selection = this.plot.createDiv({ cls: "sensometer-selection" });
     this.cursor = this.plot.createDiv({ cls: "sensometer-cursor" });

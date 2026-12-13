@@ -21,7 +21,15 @@ class Element {
   createDiv() { return new Element(); }
   createEl() { return new Element(); }
   createSpan() { return new Element(); }
-  createSvg() { return new Element(); }
+  createSvg(tag, options = {}) {
+    const el = new Element();
+    const classes = options.cls ?? [];
+    el.tokens = Array.isArray(classes) ? classes : [classes];
+    for (const token of el.tokens) {
+      assert.ok(token && !/\s/.test(token), "Invalid SVG class token: " + token);
+    }
+    return el;
+  }
   setAttribute(name, value) { this[name] = value; }
   setText(value) { this.text = value; }
   getBoundingClientRect() { return { top: 0, height: this.clientHeight }; }
@@ -76,6 +84,8 @@ test("map previews, jumps, clears and changes resolution without reclassificatio
   plugin.editors.views.add(cm);
   const pane = plugin.factory({ app: plugin.app });
   await pane.onOpen();
+  assert.equal(pane.paths.length, 7);
+  assert.deepEqual([...pane.paths[0].tokens], ["sensometer-cue", "sensometer-sight"]);
   await pane.analyze();
   assert.ok(pane.ready);
   assert.ok(pane.rows[0][3] > 0);
