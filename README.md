@@ -6,17 +6,13 @@ Sensometer is a fiction writing tool for Obsidian. It maps sensory detail across
 
 ## Reading the map
 
-Open a note in editing view and choose **Open sensory map** from the ribbon or command palette. The top of the map is the start of your note. Wider bands mean more of the surrounding prose evokes a sense.
+Open the sensory map from the ribbon or command palette. Read it from top to bottom, following the draft. Wider bands show where a sense is more prominent.
 
-The seven colors represent sight, sound, smell, taste, touch, internal sensation, and kinesthesis (the feeling of movement). A sentence can contribute to several bands. A narrow stretch might be exactly right for a fast exchange of dialogue.
+Each color represents one of seven senses — sight, sound, smell, taste, touch, internal sensation, and kinesthesis (the feeling of movement). A sentence can contribute to several bands.
 
-Hover over the map to color the corresponding sentences, drag to inspect a passage, or click to jump there. Click a sense in the legend to isolate it. Move the slider toward **Detail** to see short passages or **Smooth** to see longer trends.
+Use the map to find passages worth rereading. A quiet stretch might be exactly right for a fast exchange of dialogue.
 
-## Editor controls
-
-Sentence colors and the mini map are off by default in 0.4. In **Settings → Sensometer**, enable **Show sentence color button** or **Show mini map button**, then use the ribbon buttons to switch them on and off.
-
-The mini map can sit over the scrollbar, in the top right of the editor, or both. Click or drag in the corner map to scroll without moving the caret. The scrollbar can show stacked curves, a blended strip, or individual sentence markers.
+Optional sentence colors and a mini map are available in **Settings → Sensometer**.
 
 ## Installation and privacy
 
