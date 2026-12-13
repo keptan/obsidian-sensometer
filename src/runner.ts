@@ -1,4 +1,3 @@
-import type { Prediction } from "./prediction.ts";
 import type { WorkerRequest, WorkerReply } from "./messages.ts";
 import { requestUrl } from "obsidian";
 import workerSource from "embedded:worker";
@@ -36,7 +35,7 @@ function cache(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => {
 
 export class Runner {
   failed: () => void;
-  pending = new Map<number, { resolve: (value: Prediction) => void; reject: (error: Error) => void }>();
+  pending = new Map<number, { resolve: (value: number[]) => void; reject: (error: Error) => void }>();
   sequence = 0;
   closed = false;
   worker?: Worker;
@@ -88,7 +87,7 @@ export class Runner {
   }
 
   predict(text: string) {
-    return new Promise<Prediction>((resolve, reject) => {
+    return new Promise<number[]>((resolve, reject) => {
       if (this.closed || !this.worker) {
         reject(new Error("Model stopped"));
         return;

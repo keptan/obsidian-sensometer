@@ -59,10 +59,9 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
   assert.equal(downloads, 0);
   await plugin.chooseModel("bge", true);
   assert.equal(plugin.model, "bge");
-  const result = await plugin.runner.predict("The bitter taste of salt lingered on my tongue.");
-  assert.equal(result.strongest, 3);
-  assert.equal(result.scores.length, 7);
-  assert.ok(result.labels.includes(3));
+  const scores = await plugin.runner.predict("The bitter taste of salt lingered on my tongue.");
+  assert.equal(scores.length, 7);
+  assert.equal(scores.indexOf(Math.max(...scores)), 3);
   await plugin.chooseModel("compact", false);
   await plugin.chooseModel("bge", false);
   assert.equal(plugin.model, "bge");

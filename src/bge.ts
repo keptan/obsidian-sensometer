@@ -1,4 +1,3 @@
-import { prediction } from "./prediction.ts";
 import model from "../weights/index.json" with { type: "json" };
 import ratings from "../weights/norms.json" with { type: "json" };
 import vocab from "../weights/vocab.txt";
@@ -200,6 +199,6 @@ export function createEncoder(bytes: ArrayBuffer) {
       for (let i = 0; i < cues.length; i++) logit += cues[i] * head.norm_weights[k][i];
       scores.push(1 / (1 + Math.exp(-logit)));
     }
-    return prediction(scores, head.thresholds);
+    return scores;
   };
 }

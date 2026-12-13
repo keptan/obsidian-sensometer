@@ -20,4 +20,6 @@ Install **Sensometer** from Obsidian's community plugins. It requires Obsidian 1
 
 **Compact** works offline immediately. **Contextual** downloads about 110 MB of [BGE-base weights](https://huggingface.co/Xenova/bge-base-en-v1.5) on first use and applies a bundled LoRA adapter. Both models run locally. Your notes stay on your device.
 
+To speed up repeat visits, Sensometer saves sentence hashes, model scores, and last-use times in local storage. The cache contains no sentence text. Entries expire after 30 days without use.
+
 To build from source with Node.js 24, run `npm ci --ignore-scripts` and `npm run check`. See [NOTICE.md](NOTICE.md) for credits.

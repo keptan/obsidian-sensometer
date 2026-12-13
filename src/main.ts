@@ -4,6 +4,7 @@ import { SENSES } from "./analysis.ts";
 import { readPalette } from "./palette.ts";
 import { Runner } from "./runner.ts";
 import { MAP_VIEW, SensoryMap } from "./view.ts";
+import { SentenceStore } from "./sentence-store.ts";
 import { AnalysisCache } from "./results.ts";
 import { Cues } from "./cues.ts";
 import { Editors } from "./preview.ts";
@@ -124,7 +125,8 @@ export default class Sensometer extends ObsidianPlugin {
     palette: "", smoothing: 200, textButton: false, mapButton: false, textOn: false, mapOn: false,
     strip: "map" as "map" | "blend" | "markers", placement: "scrollbar" as "scrollbar" | "corner" | "both",
   };
-  analysis = new AnalysisCache();
+  sentences = new SentenceStore();
+  analysis = new AnalysisCache(this.sentences);
   cues = new Cues(this);
   textRibbon?: HTMLElement;
   mapRibbon?: HTMLElement;
@@ -152,7 +154,9 @@ export default class Sensometer extends ObsidianPlugin {
         this.settings.smoothing = stored.smoothing;
       }
     }
+    this.sentences.init(this.app);
     this.register(() => {
+      this.sentences.close();
       this.downloadNotice?.hide();
       this.loading?.close();
       this.runner?.close();
@@ -196,7 +200,7 @@ export default class Sensometer extends ObsidianPlugin {
   }
 
   refreshModel() {
-    this.analysis = new AnalysisCache();
+    this.analysis = new AnalysisCache(this.sentences);
     this.cues.refresh();
     for (const map of this.maps) map.resetModel();
   }

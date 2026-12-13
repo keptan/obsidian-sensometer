@@ -2,7 +2,7 @@ import { SENSES } from "./analysis.ts";
 import model from "./model.json" with { type: "json" };
 import features from "./features.bin";
 
-import { prediction, type Prediction } from "./prediction.ts";
+export const thresholds = model.thresholds;
 
 const width = 24;
 const vocabulary = new Map(model.terms.split(" ").map((term, index) => [term, index]));
@@ -25,9 +25,9 @@ function lookup(word: string) {
 
 // The last row represents an unknown word. Quantization scales are folded into
 // the output weights, so the hot path only reads bytes from the feature table.
-export function classify(text: string): Prediction {
+export function classify(text: string): number[] {
   const tokens = (text.toLowerCase().match(/[a-z]+/g) ?? []).slice(0, 128);
-  if (!tokens.length) return null;
+  if (!tokens.length) return SENSES.map(() => 0);
   const pooled = new Float64Array(width * 3);
   for (const token of tokens) {
     const offset = lookup(token) * width;
@@ -51,5 +51,5 @@ export function classify(text: string): Prediction {
     for (let i = 0; i < pooled.length; i++) logit += weights[i] * pooled[i];
     scores.push(1 / (1 + Math.exp(-logit)));
   }
-  return prediction(scores, model.thresholds);
+  return scores;
 }
