@@ -1,6 +1,6 @@
 # Sensometer
 
-The plugin code is MIT licensed. The compact model uses a projection of English word embeddings from BAAI/bge-base-en-v1.5 and the Lancaster sensorimotor norms. It pools learned features over an English sentence and assigns one of seven sense colors when the corresponding fixed threshold is met.
+The plugin code is MIT licensed. The compact model uses a projection of English word embeddings from BAAI/bge-base-en-v1.5 and the Lancaster sensorimotor norms. It pools learned features over an English sentence. Each sense that meets its threshold contributes to the map. The editor normally displays the strongest match.
 
 ## Lancaster sensorimotor norms
 

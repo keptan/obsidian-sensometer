@@ -1,25 +1,27 @@
 # Sensometer
 
-Sensometer maps sensory detail in English prose. Open a note in editing view and choose **Open sensory map** from the ribbon or command palette. The pane starts in the right sidebar. You can move or resize it like any other Obsidian tab.
+Sensometer is a fiction writing tool for Obsidian. It maps sensory detail across a draft. You might notice that you’ve described every inch of a crowded bar without mentioning a single sound.
 
-Read from top to bottom. Wider areas mean more of the surrounding prose contains sensory detail. The colors show sight, sound, smell, taste, touch, internal sensation, and kinesthesis. A sentence can contribute to several colors.
+[ProWritingAid’s Sensory Report](https://cdn.prowritingaid.com/ebook/ProWritingAid_EBook11.pdf#page=54) highlights sensory words. [Musical Text](https://community.obsidian.md/plugins/musical-text-highlighter) shows sentence rhythm through color. Sensometer reads whole sentences and plots how the mix of senses changes as a scene unfolds.
 
-Hover to temporarily color sentences, drag to inspect a passage, or click to jump to it. Hover over a sense to isolate it, or click to keep it isolated. Move the slider toward **Detail** for shorter passages or **Smooth** for longer trends. Your Markdown stays unchanged.
+## Reading the map
 
-## Optional editor cues
+Open a note in editing view and choose **Open sensory map** from the ribbon or command palette. The top of the map is the start of your note. Wider bands mean more of the surrounding prose evokes a sense.
 
-In Sensometer settings, enable **Show sentence color button** or **Show mini map button**. Use the new ribbon buttons independently, even with the sidebar closed.
+The seven colors represent sight, sound, smell, taste, touch, internal sensation, and kinesthesis (the feeling of movement). A sentence can contribute to several bands. A narrow stretch might be exactly right for a fast exchange of dialogue.
 
-The mini map can sit over the scrollbar, in the top right of the editor, or in both places. Click or drag in the corner map to scroll without moving the caret. For the scrollbar, choose stacked curves, a blended strip, or individual sentence markers. Both smoothed styles follow the sidebar slider.
+Hover over the map to color the corresponding sentences, drag to inspect a passage, or click to jump there. Click a sense in the legend to isolate it. Move the slider toward **Detail** to see short passages or **Smooth** to see longer trends.
 
-## Models and privacy
+## Editor controls
 
-**Compact** comes with the plugin and works offline immediately. **Contextual** uses BGE-base with a LoRA adapter trained for Sensometer. Selecting it downloads about 110 MB from [Hugging Face](https://huggingface.co/Xenova/bge-base-en-v1.5) and caches the weights on your device. It takes longer to process a note.
+Sentence colors and the mini map are off by default in 0.4. In **Settings → Sensometer**, enable **Show sentence color button** or **Show mini map button**, then use the ribbon buttons to switch them on and off.
 
-Both models analyze English prose locally. No note text is sent anywhere.
+The mini map can sit over the scrollbar, in the top right of the editor, or both. Click or drag in the corner map to scroll without moving the caret. The scrollbar can show stacked curves, a blended strip, or individual sentence markers.
 
-## Installation
+## Installation and privacy
 
-Requires Obsidian 1.13 or later. Copy `main.js`, `manifest.json`, and `styles.css` from the release into `.obsidian/plugins/sensometer/` in your vault, then enable Sensometer under **Community plugins**.
+Install **Sensometer** from Obsidian's community plugins. It requires Obsidian 1.13 or later and works with English prose.
 
-To build from source with Node.js 24, run `npm ci --ignore-scripts` and `npm run check`. See [NOTICE.md](NOTICE.md) for model and dataset credits.
+**Compact** works offline immediately. **Contextual** downloads about 110 MB of [BGE-base weights](https://huggingface.co/Xenova/bge-base-en-v1.5) on first use and applies a bundled LoRA adapter. Both models run locally. Your notes stay on your device.
+
+To build from source with Node.js 24, run `npm ci --ignore-scripts` and `npm run check`. See [NOTICE.md](NOTICE.md) for credits.
