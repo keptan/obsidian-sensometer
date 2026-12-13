@@ -1,6 +1,6 @@
 # Sensometer
-
 Sensometer is a fiction writing tool for Obsidian. It maps sensory detail across a draft. You might notice that you’ve described every inch of a crowded bar without mentioning a single sound.
+
 
 [ProWritingAid’s Sensory Report](https://cdn.prowritingaid.com/ebook/ProWritingAid_EBook11.pdf#page=54) highlights sensory words. [Musical Text](https://community.obsidian.md/plugins/musical-text-highlighter) shows sentence rhythm through color. Sensometer reads whole sentences and plots how the mix of senses changes as a scene unfolds.
 
