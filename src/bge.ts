@@ -1,3 +1,4 @@
+import { prediction } from "./prediction.ts";
 import model from "../weights/index.json" with { type: "json" };
 import ratings from "../weights/norms.json" with { type: "json" };
 import vocab from "../weights/vocab.txt";
@@ -192,14 +193,13 @@ export function createEncoder(bytes: ArrayBuffer) {
     const norm = Math.hypot(...x);
     const cues = sensoryFeatures(text);
     const { head } = model;
-    let best = null;
+    const scores = [];
     for (let k = 0; k < head.bias.length; k++) {
       let logit = head.bias[k];
       for (let i = 0; i < width; i++) logit += x[i] * head.weights[k][i] / norm;
       for (let i = 0; i < cues.length; i++) logit += cues[i] * head.norm_weights[k][i];
-      const score = 1 / (1 + Math.exp(-logit));
-      if (score >= head.thresholds[k] && score > (best?.score ?? 0)) best = { strongest: k, score };
+      scores.push(1 / (1 + Math.exp(-logit)));
     }
-    return best;
+    return prediction(scores, head.thresholds);
   };
 }

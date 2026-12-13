@@ -38,7 +38,7 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
   }
   class Stub { hide() {} }
   const obsidian = {
-    Plugin: Stub, PluginSettingTab: Stub, Notice: Stub, Modal: Stub,
+    ItemView: Stub, Plugin: Stub, PluginSettingTab: Stub, Notice: Stub, Modal: Stub,
     async requestUrl({ url }) {
       assert.match(url, /^https:\/\/huggingface\.co\//);
       downloads++;
@@ -59,7 +59,10 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
   assert.equal(downloads, 0);
   await plugin.chooseModel("bge", true);
   assert.equal(plugin.model, "bge");
-  assert.equal((await plugin.runner.predict("The bitter taste of salt lingered on my tongue."))?.strongest, 3);
+  const result = await plugin.runner.predict("The bitter taste of salt lingered on my tongue.");
+  assert.equal(result.strongest, 3);
+  assert.equal(result.scores.length, 7);
+  assert.ok(result.labels.includes(3));
   await plugin.chooseModel("compact", false);
   await plugin.chooseModel("bge", false);
   assert.equal(plugin.model, "bge");

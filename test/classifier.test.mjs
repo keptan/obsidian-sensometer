@@ -1,3 +1,4 @@
+import { sentenceSpans } from "../src/analysis.ts";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -8,23 +9,17 @@ const bundle = await build({
   entryPoints: ["src/classifier.ts"], bundle: true, format: "esm", write: false,
   platform: "browser", loader: { ".bin": "binary" },
 });
-const { analyze, classify } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
+const { classify } = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].contents).toString("base64"));
 
 test("loads the embedded model and excludes non-prose", () => {
   const sentence = "The bitter taste of salt lingered on my tongue.";
   const source = ["---", "title: Music", "---", "```", sentence, "```", sentence].join("\n");
-  const result = analyze(source);
-  assert.equal(result.sentenceCount, 1);
-  assert.equal(result.sentences.length, 1);
-  assert.equal(source.slice(result.sentences[0].from, result.sentences[0].to), sentence);
-  assert.equal(result.sentences[0].strongest, 3);
+  const spans = sentenceSpans(source);
+  assert.equal(spans.length, 1);
+  assert.equal(source.slice(spans[0].from, spans[0].to), sentence);
+  const result = classify(spans[0].text);
+  assert.equal(result.strongest, 3);
+  assert.equal(result.scores.length, 7);
+  assert.ok(result.labels.includes(3));
   assert.equal(classify("1234"), null);
-});
-
-test("drops removed prose from the editor cache", () => {
-  const cache = new Map();
-  analyze("We went home. We went home.", cache);
-  assert.equal(cache.size, 1);
-  analyze("", cache);
-  assert.equal(cache.size, 0);
 });

@@ -1,10 +1,10 @@
 # Sensometer
 
-Sensometer colors sentences in the Obsidian editor by the sense they evoke. The scrollbar shows where those details cluster, so you can spot a page of visual description that goes by without a sound.
+Sensometer maps sensory detail in English prose. Open a note in editing view and choose **Open sensory map** from the ribbon or command palette. The pane starts in the right sidebar. You can move or resize it like any other Obsidian tab.
 
-It recognizes sight, sound, smell, taste, touch, internal sensation, and kinesthesis (the feeling of movement). Each sentence gets one color at most. Hover over it to see the label, or run **Show sensory breakdown** for a count by sense. Your Markdown stays unchanged.
+Read from top to bottom. Wider areas mean more of the surrounding prose contains sensory detail. The colors show sight, sound, smell, taste, touch, internal sensation, and kinesthesis. A sentence can contribute to several colors.
 
-Use the eye icon in the ribbon to toggle coloring. In settings, you can switch sentence colors and scrollbar markers on or off independently and borrow a palette from any installed theme.
+Hover to temporarily color sentences, drag to inspect a passage, or click to jump to it. Hover over a sense to isolate it, or click to keep it isolated. Move the slider toward **Detail** for shorter passages or **Smooth** for longer trends. Your Markdown stays unchanged.
 
 ## Models and privacy
 
@@ -14,6 +14,6 @@ Both models analyze English prose locally. No note text is sent anywhere.
 
 ## Installation
 
-Requires Obsidian 1.13 or later. Copy `main.js`, `manifest.json`, and `styles.css` from the latest release into `.obsidian/plugins/sensometer/` in your vault, then enable Sensometer under **Community plugins**.
+Requires Obsidian 1.13 or later. Copy `main.js`, `manifest.json`, and `styles.css` from the release into `.obsidian/plugins/sensometer/` in your vault, then enable Sensometer under **Community plugins**.
 
 To build from source with Node.js 24, run `npm ci --ignore-scripts` and `npm run check`. See [NOTICE.md](NOTICE.md) for model and dataset credits.

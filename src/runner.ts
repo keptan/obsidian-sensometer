@@ -1,4 +1,4 @@
-import type { Prediction } from "./classifier.ts";
+import type { Prediction } from "./prediction.ts";
 import type { WorkerRequest, WorkerReply } from "./messages.ts";
 import { requestUrl } from "obsidian";
 import workerSource from "embedded:worker";

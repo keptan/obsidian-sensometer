@@ -56,10 +56,6 @@
   color: var(--sensometer-mixed, var(--sensometer-color, var(--sensometer-base)));
 }
 
-.clickable-icon.sensometer-ribbon-active {
-  color: var(--interactive-accent);
-}
-
 .sensometer-palette-preview {
   display: flex;
   flex-wrap: wrap;
@@ -67,48 +63,169 @@
   margin-top: 0.5em;
 }
 
-.sensometer-breakdown {
-  padding: 0;
-  list-style: none;
-}
-
-.sensometer-breakdown li {
-  display: flex;
-  align-items: center;
-  gap: 0.6em;
-  padding-block: 0.25em;
-}
-
-.sensometer-count {
-  margin-inline-start: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.cm-editor.sensometer-overview-enabled {
-  position: relative;
-}
-
-.sensometer-overview {
-  position: absolute;
-  inset-block-start: var(--sensometer-overview-top, 0px);
-  inset-inline-end: max(2px, var(--sensometer-scrollbar-width, 0px));
-  block-size: var(--sensometer-overview-height, 100%);
-  z-index: 2;
-  width: 4px;
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.sensometer-tick {
-  position: absolute;
-  inset-block-start: var(--sensometer-tick-top);
-  width: 100%;
-  height: var(--sensometer-tick-size);
-  background-color: currentColor;
-}
-
 .sensometer-kinesthesis {
   --sensometer-base: var(--color-cyan, var(--text-normal));
   --sensometer-light: var(--sensometer-kinesthesis-light, var(--sensometer-base));
   --sensometer-dark: var(--sensometer-kinesthesis-dark, var(--sensometer-base));
+}
+
+.workspace-leaf-content .view-content.sensometer-map {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  overflow-y: auto;
+  color: var(--text-normal);
+  user-select: none;
+}
+
+.sensometer-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sensometer-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-inline: -4px;
+}
+
+.sensometer-legend .sensometer-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  height: auto;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+  transition: opacity 100ms ease;
+}
+
+.sensometer-key[aria-pressed="true"] {
+  background-color: var(--background-modifier-hover);
+}
+
+.sensometer-key.sensometer-muted {
+  opacity: 0.45;
+}
+
+.sensometer-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.sensometer-plot {
+  position: relative;
+  flex: 1 0 140px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.sensometer-plot:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.sensometer-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sensometer-plot path {
+  fill: currentColor;
+  fill-opacity: 0.82;
+}
+
+.sensometer-plot .sensometer-hidden,
+.sensometer-plot [hidden] {
+  display: none;
+}
+
+.sensometer-viewport,
+.sensometer-selection,
+.sensometer-cursor {
+  position: absolute;
+  top: var(--sensometer-y, 0%);
+  inset-inline: 0;
+  height: var(--sensometer-span, 1px);
+  min-height: 1px;
+  pointer-events: none;
+}
+
+.sensometer-viewport {
+  background: var(--text-normal);
+  opacity: 0.05;
+}
+
+.sensometer-selection {
+  background: var(--background-modifier-hover);
+  border-block: 1px solid var(--text-muted);
+}
+
+.sensometer-cursor {
+  background: var(--text-normal);
+  opacity: 0.68;
+}
+
+.sensometer-cursor::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -4px;
+  border-block: 4px solid transparent;
+  border-right: 6px solid var(--text-normal);
+}
+
+.sensometer-message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.sensometer-status,
+.sensometer-control {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+}
+
+.sensometer-status {
+  height: 2.8em;
+  line-height: 1.4;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.sensometer-control {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.sensometer-control span:nth-child(2) {
+  color: var(--text-normal);
+}
+
+.sensometer-map input[type="range"] {
+  width: 100%;
+  margin: 0 0 8px;
 }

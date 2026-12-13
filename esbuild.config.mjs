@@ -1,5 +1,5 @@
 import { build } from "esbuild";
-import { readFile } from "node:fs/promises";
+import { readFile, mkdir, copyFile } from "node:fs/promises";
 
 const notice = await readFile("NOTICE.md", "utf8");
 const common = {
@@ -33,3 +33,9 @@ await build({
   footer: { js: "module.exports = module.exports.default;" },
   outfile: "main.js",
 });
+
+// Keep the linked test vault isolated from source and development dependencies.
+await mkdir("dist/sensometer", { recursive: true });
+for (const file of ["main.js", "manifest.json", "styles.css"]) {
+  await copyFile(file, "dist/sensometer/" + file);
+}

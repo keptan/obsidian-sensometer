@@ -1,10 +1,8 @@
-import { sentenceSpans, SENSES } from "./analysis.ts";
+import { SENSES } from "./analysis.ts";
 import model from "./model.json" with { type: "json" };
 import features from "./features.bin";
 
-export type Prediction = { strongest: number; score: number } | null;
-export type Predictions = Map<string, Prediction>;
-export type Summary = ReturnType<typeof summarize>;
+import { prediction, type Prediction } from "./prediction.ts";
 
 const width = 24;
 const vocabulary = new Map(model.terms.split(" ").map((term, index) => [term, index]));
@@ -46,43 +44,12 @@ export function classify(text: string): Prediction {
   }
   const divisor = Math.sqrt(tokens.length);
   for (let i = width * 2; i < pooled.length; i++) pooled[i] /= divisor;
-  let strongest = -1;
-  let score = 0;
+  const scores = [];
   for (let label = 0; label < SENSES.length; label++) {
     const weights = model.weights[label];
     let logit = model.bias[label];
     for (let i = 0; i < pooled.length; i++) logit += weights[i] * pooled[i];
-    const probability = 1 / (1 + Math.exp(-logit));
-    if (probability >= model.thresholds[label] && probability > score) {
-      strongest = label;
-      score = probability;
-    }
+    scores.push(1 / (1 + Math.exp(-logit)));
   }
-  return strongest < 0 ? null : { strongest, score };
-}
-
-export function analyze(source: string, cache: Predictions = new Map()) {
-  const spans = sentenceSpans(source);
-  for (const { text } of spans) {
-    if (!cache.has(text)) cache.set(text, classify(text));
-  }
-  return summarize(spans, cache);
-}
-
-export function summarize(spans: ReturnType<typeof sentenceSpans>, cache: Predictions) {
-  const sentences = [];
-  const counts = SENSES.map(() => 0);
-  const current = new Set<string>();
-  for (const { from, to, text } of spans) {
-    current.add(text);
-    const result = cache.get(text);
-    if (result) {
-      counts[result.strongest]++;
-      sentences.push({ from, to, ...result });
-    }
-  }
-  for (const text of cache.keys()) {
-    if (!current.has(text)) cache.delete(text);
-  }
-  return { sentences, counts, sentenceCount: spans.length };
+  return prediction(scores, model.thresholds);
 }

@@ -1,9 +1,9 @@
 {
   "id": "sensometer",
   "name": "Sensometer",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "minAppVersion": "1.13.0",
-  "description": "Color sentences and scrollbar markers by the senses they evoke in English prose, entirely offline.",
+  "description": "Explore sensory detail in English prose with an interactive map and temporary sentence colors. Analysis runs on your device.",
   "author": "Sensometer contributors",
   "isDesktopOnly": false
 }
