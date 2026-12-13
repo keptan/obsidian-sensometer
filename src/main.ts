@@ -4,6 +4,8 @@ import { SENSES } from "./analysis.ts";
 import { readPalette } from "./palette.ts";
 import { Runner } from "./runner.ts";
 import { MAP_VIEW, SensoryMap } from "./view.ts";
+import { AnalysisCache } from "./results.ts";
+import { Cues } from "./cues.ts";
 import { Editors } from "./preview.ts";
 
 const modelKey = "sensometer-local-model";
@@ -15,6 +17,18 @@ class SensometerSettings extends PluginSettingTab {
   constructor(app: App, plugin: Sensometer) {
     super(app, plugin);
     this.sensometer = plugin;
+  }
+
+  setControlValue(key: string, value: unknown) {
+    const plugin = this.sensometer;
+    if (key === "textButton" && typeof value === "boolean") {
+      return plugin.changeSettings({ textButton: value, textOn: value && plugin.settings.textOn });
+    }
+    if (key === "mapButton" && typeof value === "boolean") {
+      return plugin.changeSettings({ mapButton: value, mapOn: value && plugin.settings.mapOn });
+    }
+    if (key === "strip" && isStrip(value)) return plugin.changeSettings({ strip: value });
+    if (key === "placement" && isPlacement(value)) return plugin.changeSettings({ placement: value });
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -35,6 +49,30 @@ class SensometerSettings extends PluginSettingTab {
           });
           return () => { plugin.modelMenu = null; };
         },
+      },
+      {
+        name: "Show sentence color button",
+        desc: "Add a ribbon button to toggle sentence colors while editing.",
+        control: { type: "toggle", key: "textButton" },
+      },
+      {
+        name: "Show mini map button",
+        desc: "Add a ribbon button to toggle the scrollbar cues or corner map.",
+        control: { type: "toggle", key: "mapButton" },
+      },
+      {
+        name: "Mini map placement",
+        desc: "The corner map shows the current viewport. Click or drag to navigate.",
+        control: { type: "dropdown", key: "placement", options: {
+          scrollbar: "Scrollbar", corner: "Top right of editor", both: "Both",
+        } },
+      },
+      {
+        name: "Scrollbar style",
+        desc: "The mini map and blended strip follow the smoothing slider in the sensory map.",
+        control: { type: "dropdown", key: "strip", options: {
+          map: "Mini map", blend: "Blended strip", markers: "Sentence markers",
+        } },
       },
       {
         name: "Color palette",
@@ -73,8 +111,23 @@ class SensometerSettings extends PluginSettingTab {
   }
 }
 
+function isStrip(value: unknown) {
+  return value === "map" || value === "blend" || value === "markers";
+}
+
+function isPlacement(value: unknown) {
+  return value === "scrollbar" || value === "corner" || value === "both";
+}
+
 export default class Sensometer extends ObsidianPlugin {
-  settings = { palette: "", smoothing: 200 };
+  settings = {
+    palette: "", smoothing: 200, textButton: false, mapButton: false, textOn: false, mapOn: false,
+    strip: "map" as "map" | "blend" | "markers", placement: "scrollbar" as "scrollbar" | "corner" | "both",
+  };
+  analysis = new AnalysisCache();
+  cues = new Cues(this);
+  textRibbon?: HTMLElement;
+  mapRibbon?: HTMLElement;
   pendingSave = Promise.resolve();
   model: "compact" | "bge" = "compact";
   modelMenu: DropdownComponent | null = null;
@@ -88,6 +141,12 @@ export default class Sensometer extends ObsidianPlugin {
   async onload() {
     const stored: unknown = await this.loadData();
     if (stored && typeof stored === "object") {
+      this.settings.textButton = "textButton" in stored && stored.textButton === true;
+      this.settings.mapButton = "mapButton" in stored && stored.mapButton === true;
+      this.settings.textOn = this.settings.textButton && "textOn" in stored && stored.textOn === true;
+      this.settings.mapOn = this.settings.mapButton && "mapOn" in stored && stored.mapOn === true;
+      if ("strip" in stored && isStrip(stored.strip)) this.settings.strip = stored.strip;
+      if ("placement" in stored && isPlacement(stored.placement)) this.settings.placement = stored.placement;
       if ("palette" in stored && typeof stored.palette === "string") this.settings.palette = stored.palette;
       if ("smoothing" in stored && typeof stored.smoothing === "number" && stored.smoothing >= 30 && stored.smoothing <= 1000) {
         this.settings.smoothing = stored.smoothing;
@@ -99,12 +158,30 @@ export default class Sensometer extends ObsidianPlugin {
       this.runner?.close();
     });
     this.palette = await this.themePalette(this.settings.palette);
-    this.registerEditorExtension(this.editors.extension());
+    this.registerEditorExtension([...this.editors.extension(), ...this.cues.extension()]);
     this.registerView(MAP_VIEW, leaf => new SensoryMap(leaf, this));
     this.addRibbonIcon("chart-area", "Open sensory map", () => this.openMap());
+    this.refreshButtons();
     this.addCommand({ id: "open-map", name: "Open sensory map", callback: () => this.openMap() });
     this.addSettingTab(new SensometerSettings(this.app, this));
     if (this.app.loadLocalStorage(modelKey) === "bge") void this.chooseModel("bge", false);
+  }
+
+  refreshButtons() {
+    const { textButton, mapButton, textOn, mapOn } = this.settings;
+    if (textButton && !this.textRibbon) {
+      this.textRibbon = this.addRibbonIcon("baseline", "Toggle sentence colors", () => this.changeSettings({ textOn: !this.settings.textOn }));
+    }
+    if (mapButton && !this.mapRibbon) {
+      this.mapRibbon = this.addRibbonIcon("map", "Toggle mini map", () => this.changeSettings({ mapOn: !this.settings.mapOn }));
+    }
+    const update = (el: HTMLElement | undefined, visible: boolean, pressed: boolean) => {
+      el?.toggleClass("sensometer-button-hidden", !visible);
+      el?.toggleClass("sensometer-button-active", pressed);
+      el?.setAttribute("aria-pressed", String(pressed));
+    };
+    update(this.textRibbon, textButton, textOn);
+    update(this.mapRibbon, mapButton, mapOn);
   }
 
   async openMap() {
@@ -119,6 +196,8 @@ export default class Sensometer extends ObsidianPlugin {
   }
 
   refreshModel() {
+    this.analysis = new AnalysisCache();
+    this.cues.refresh();
     for (const map of this.maps) map.resetModel();
   }
 
@@ -204,7 +283,11 @@ export default class Sensometer extends ObsidianPlugin {
       const palette = await this.themePalette(patch.palette);
       if (this.settings.palette === patch.palette) this.palette = palette;
     }
-    for (const map of this.maps) map.settingsChanged();
+    this.refreshButtons();
+    this.cues.refresh();
+    if (patch.palette !== undefined || patch.smoothing !== undefined) {
+      for (const map of this.maps) map.settingsChanged();
+    }
     await this.pendingSave;
   }
 }

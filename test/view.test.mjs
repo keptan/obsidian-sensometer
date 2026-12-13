@@ -17,12 +17,15 @@ const editor = {
 class Element {
   events = {};
   clientHeight = 400;
-  win = { requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+  win = { setTimeout, clearTimeout, requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
+  remove() { this.removed = true; }
   createDiv() { return new Element(); }
   createEl() { return new Element(); }
   createSpan() { return new Element(); }
   createSvg(tag, options = {}) {
     const el = new Element();
+    this.lastTag = tag;
+    this.lastChild = el;
     const classes = options.cls ?? [];
     el.tokens = Array.isArray(classes) ? classes : [classes];
     for (const token of el.tokens) {
@@ -55,13 +58,14 @@ class Plugin {
   registerEditorExtension(ext) { this.extension = ext; }
   registerView(name, factory) { this.factory = factory; }
   register() {}
-  addSettingTab() {}
+  addSettingTab(tab) { this.tab = tab; }
   addCommand() {}
-  addRibbonIcon() {}
+  addRibbonIcon(icon, label, click) { return Object.assign(new Element(), { click }); }
+  async saveData() {}
   loadData() { return {}; }
 }
 
-test("map previews, jumps, clears and changes resolution without reclassification", async () => {
+async function setup() {
   const note = new MarkdownView();
   const module = {};
   const obsidian = {
@@ -82,6 +86,11 @@ test("map previews, jumps, clears and changes resolution without reclassificatio
     dispatch(spec) { this.state = this.state.update(spec).state; },
   };
   plugin.editors.views.add(cm);
+  return { plugin, cm };
+}
+
+test("map previews, jumps, clears and changes resolution without reclassification", async () => {
+  const { plugin, cm } = await setup();
   const pane = plugin.factory({ app: plugin.app });
   await pane.onOpen();
   assert.equal(pane.paths.length, 7);
@@ -117,4 +126,54 @@ test("map previews, jumps, clears and changes resolution without reclassificatio
   assert.equal(marks(), 0);
   assert.equal(plugin.maps.size, 0);
   assert.equal(cm.state.doc.toString(), editor.getValue());
+});
+
+test("ribbon controls work without the sidebar and corner navigation preserves selection", async () => {
+  const { plugin, cm } = await setup();
+  cm.dom = new Element();
+  cm.requestMeasure = () => {};
+  const cues = plugin.extension.at(-1).create(cm);
+  cm.dispatch = function (spec) {
+    const transaction = this.state.update(spec);
+    this.state = transaction.state;
+    this.lastEffects = transaction.effects;
+    cues.update({ transactions: [transaction] });
+  };
+  const settle = () => new Promise(resolve => setTimeout(resolve, 12));
+  assert.equal(plugin.textRibbon, undefined);
+  assert.equal(plugin.mapRibbon, undefined);
+  await plugin.tab.setControlValue("textButton", true);
+  await plugin.tab.setControlValue("mapButton", true);
+  assert.equal(plugin.textRibbon["aria-pressed"], "false");
+  await plugin.textRibbon.click();
+  await plugin.mapRibbon.click();
+  await plugin.tab.setControlValue("placement", "both");
+  await settle();
+  assert.ok(cues.decorations.size > 0);
+  assert.ok(cues.corner && cues.strip);
+  assert.equal(cues.strip.lastChild.lastTag, "path");
+  const cache = cues.result.cache;
+  const cursor = cm.state.selection.main.head;
+  cues.corner.onpointerdown({ button: 0, clientY: 399, pointerId: 2, preventDefault() {} });
+  assert.equal(cm.state.selection.main.head, cursor);
+  assert.ok(cm.lastEffects[0].value.range.head > cursor);
+  await plugin.tab.setControlValue("strip", "blend");
+  await settle();
+  assert.equal(cues.strip.lastChild.lastTag, "rect");
+  assert.equal(cues.result.cache, cache);
+  await plugin.tab.setControlValue("strip", "markers");
+  await plugin.tab.setControlValue("placement", "scrollbar");
+  await settle();
+  assert.equal(cues.strip.lastChild.lastTag, "path");
+  assert.equal(cues.corner, undefined);
+  await plugin.tab.setControlValue("placement", "corner");
+  await plugin.tab.setControlValue("textButton", false);
+  await settle();
+  assert.equal(cues.decorations.size, 0);
+  assert.equal(cues.strip, undefined);
+  assert.ok(cues.corner);
+  await plugin.mapRibbon.click();
+  assert.equal(cues.corner, undefined);
+  cues.destroy();
+  assert.equal(plugin.cues.instances.size, 0);
 });

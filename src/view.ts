@@ -3,7 +3,7 @@ import { Text } from "@codemirror/state";
 import { Decoration, type EditorView } from "@codemirror/view";
 import type Sensometer from "./main.ts";
 import { SENSES } from "./analysis.ts";
-import { classify } from "./classifier.ts";
+import { sentenceMarks } from "./cues.ts";
 import type { Predictions } from "./prediction.ts";
 import { bands, clamp, density, offsetAt, passages, position, wordAt } from "./map.ts";
 
@@ -92,6 +92,7 @@ export class SensoryMap extends ItemView {
     this.registerDomEvent(this.slider, "input", () => {
       this.smoothing = Math.round(30 * Math.exp(logRange * this.slider.valueAsNumber / 1000));
       this.draw();
+      this.plugin.cues.smooth(this.smoothing);
     });
     this.registerDomEvent(this.slider, "change", () => {
       void this.plugin.changeSettings({ smoothing: this.smoothing });
@@ -125,7 +126,7 @@ export class SensoryMap extends ItemView {
     this.plugin.maps.delete(this);
     this.plugin.editors.listeners.delete(this.queuePosition);
     this.contentEl.win.cancelAnimationFrame(this.frame);
-    this.cache.clear();
+    this.cache = new Map();
     this.note = null;
     return Promise.resolve();
   }
@@ -148,7 +149,7 @@ export class SensoryMap extends ItemView {
   resetModel() {
     this.generation++;
     this.ready = false;
-    this.cache.clear();
+    this.cache = new Map();
     this.clearHover();
     this.sync();
   }
@@ -171,7 +172,7 @@ export class SensoryMap extends ItemView {
       this.clearHover();
       this.note = null;
       this.noteTitle.setText("Sensory map");
-      this.cache.clear();
+      this.cache = new Map();
       this.spans = [];
       this.doc = Text.empty;
       this.ready = false;
@@ -190,26 +191,16 @@ export class SensoryMap extends ItemView {
     this.ready = false;
     this.note = note;
     this.doc = doc;
-    this.spans = passages(doc);
-    const current = new Set(this.spans.map(span => span.text));
-    for (const key of this.cache.keys()) if (!current.has(key)) this.cache.delete(key);
+    const results = this.plugin.analysis.get(note.editor, doc);
+    this.spans = results.spans;
+    this.cache = results.cache;
     const runner = this.plugin.runner;
-    let last = performance.now();
     this.status.setText("");
     this.showMessage("Analyzing…");
+    const cancelled = () => generation !== this.generation || Boolean(runner?.closed);
     try {
-      for (const text of current) {
-        if (this.cache.has(text)) continue;
-        const result = runner ? await runner.predict(text) : classify(text);
-        if (generation !== this.generation || runner?.closed) return;
-        this.cache.set(text, result);
-        if (performance.now() - last > (runner ? 400 : 25)) {
-          this.message.setText(`Analyzing ${Math.floor(this.cache.size * 100 / current.size)}%…`);
-          if (!runner) await new Promise<void>(resolve => this.contentEl.win.setTimeout(resolve, 0));
-          if (generation !== this.generation) return;
-          last = performance.now();
-        }
-      }
+      await results.fill(runner, cancelled, progress => this.message.setText("Analyzing " + progress + "%…"));
+      if (cancelled()) return;
     } catch {
       if (generation === this.generation) this.showMessage("Could not analyze this note.");
       return;
@@ -317,18 +308,9 @@ export class SensoryMap extends ItemView {
     this.selection.setCssProps({ "--sensometer-y": percent(start), "--sensometer-span": percent(end - start) });
     const cm = this.plugin.editors.find(this.note.editor);
     if (!cm) return;
-    const style = Object.entries(this.plugin.palette).map(([key, value]) => key + ":" + value).join(";");
-    const marks = range.flatMap(s => {
-      const result = this.cache.get(s.text);
-      if (!result || (this.solo !== null && !result.labels.includes(this.solo))) return [];
-      const sense = SENSES[this.solo ?? result.strongest];
-      return [Decoration.mark({
-        class: "sensometer-cue sensometer-" + sense.id,
-        attributes: { title: sense.label, style },
-      }).range(s.from, s.to)];
-    });
+    const marks = sentenceMarks(range, this.cache, this.plugin.palette, this.solo);
     this.marked = cm;
-    this.plugin.editors.show(cm, this.doc, Decoration.set(marks));
+    this.plugin.editors.show(cm, this.doc, marks);
   }
 
   jump(y: number) {
