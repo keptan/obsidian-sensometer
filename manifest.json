@@ -1,7 +1,7 @@
 {
   "id": "sensometer",
   "name": "Sensometer",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "minAppVersion": "1.13.0",
   "description": "Map sensory detail in fiction and jump to passages by sense. Analyze English prose on your device.",
   "author": "Sensometer contributors",
