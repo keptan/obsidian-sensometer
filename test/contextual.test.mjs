@@ -46,8 +46,13 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
     },
   };
   const module = {};
+  let idle;
+  const window = {
+    setTimeout(fn, ms) { assert.equal(ms, 30000); idle = fn; return 1; },
+    clearTimeout() { idle = undefined; },
+  };
   runInNewContext(readFileSync(new URL("../main.js", import.meta.url), "utf8"), {
-    module, ArrayBuffer, crypto: globalThis.crypto, indexedDB, Worker, atob, TextDecoder,
+    module, window, ArrayBuffer, crypto: globalThis.crypto, indexedDB, Worker, atob, TextDecoder,
     URL: { createObjectURL: () => "blob:test", revokeObjectURL() {} },
     Blob: class { constructor(parts) { script = parts[0]; } },
     require: name => name === "obsidian" ? obsidian : require(name),
@@ -65,6 +70,26 @@ test("explicit download, offline reuse and checksum failure", { skip: !file }, a
   await plugin.chooseModel("compact", false);
   await plugin.chooseModel("bge", false);
   assert.equal(plugin.model, "bge");
+  assert.equal(downloads, 1);
+  const pane = {};
+  const editor = {};
+  plugin.setVisible(pane, true);
+  plugin.setVisible(editor, true);
+  plugin.setVisible(pane, false);
+  assert.equal(idle, undefined);
+  plugin.setVisible(editor, false);
+  assert.equal(typeof idle, "function");
+  plugin.setVisible(pane, true);
+  assert.equal(idle, undefined);
+  plugin.setVisible(pane, false);
+  const old = plugin.runner;
+  idle();
+  assert.equal(old.closed, true);
+  assert.equal(plugin.runner, null);
+  assert.equal(plugin.model, "bge");
+  plugin.setVisible(pane, true);
+  const next = await plugin.predictor().predict("The bitter taste of salt lingered on my tongue.");
+  assert.deepEqual([...next], [...scores]);
   assert.equal(downloads, 1);
   await plugin.chooseModel("compact", false);
   cached = undefined;

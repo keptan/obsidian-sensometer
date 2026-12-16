@@ -27,7 +27,7 @@ export class Results {
     }
   }
 
-  async fill(runner: Runner | null, cancelled: () => boolean, progress?: (value: number) => void) {
+  async fill(runner: Pick<Runner, "predict"> | null, cancelled: () => boolean, progress?: (value: number) => void) {
     let last = performance.now();
     const current = new Set(this.spans.map(s => s.text));
     const missing = [...current].filter(text => !this.cache.has(text));

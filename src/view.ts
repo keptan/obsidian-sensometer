@@ -1,3 +1,4 @@
+import { watchVisibility } from "./visibility.ts";
 import { ItemView, MarkdownView, debounce, type WorkspaceLeaf } from "obsidian";
 import { Text } from "@codemirror/state";
 import { Decoration, type EditorView } from "@codemirror/view";
@@ -21,6 +22,8 @@ export class SensoryMap extends ItemView {
   generation = 0;
   frame = 0;
   active = false;
+  visible = false;
+  stopWatching?: () => void;
   ready = false;
   smoothing = 200;
   solo: number | null = null;
@@ -100,8 +103,17 @@ export class SensoryMap extends ItemView {
     this.bindPlot();
     this.active = true;
     this.plugin.maps.add(this);
-    this.plugin.editors.listeners.add(this.queuePosition);
-    this.settingsChanged();
+    this.stopWatching = watchVisibility(root, visible => {
+      this.visible = visible;
+      this.plugin.setVisible(this, visible);
+      if (visible) {
+        this.plugin.editors.listeners.add(this.queuePosition);
+        this.settingsChanged();
+        this.sync();
+      } else {
+        this.pause();
+      }
+    });
     const workspace = this.app.workspace;
     this.registerEvent(workspace.on("active-leaf-change", this.sync));
     this.registerEvent(workspace.on("file-open", this.sync));
@@ -114,30 +126,41 @@ export class SensoryMap extends ItemView {
         this.sync();
       }
     }));
-    this.sync();
     return Promise.resolve();
   }
 
-  onClose() {
-    this.active = false;
+  pause() {
     this.generation++;
-    this.sync.cancel();
+    this.scheduled.cancel();
     this.clearHover();
-    this.plugin.maps.delete(this);
+    this.ready = false;
     this.plugin.editors.listeners.delete(this.queuePosition);
     this.contentEl.win.cancelAnimationFrame(this.frame);
+    this.frame = 0;
     this.cache = new Map();
+    this.rows = [];
+    this.spans = [];
+    this.doc = Text.empty;
     this.note = null;
+  }
+
+  onClose() {
+    this.active = this.visible = false;
+    this.stopWatching?.();
+    this.plugin.setVisible(this, false);
+    this.plugin.maps.delete(this);
+    this.pause();
     return Promise.resolve();
   }
 
   onResize() {
-    if (!this.active) return;
+    if (!this.active || !this.visible) return;
     this.sync();
     this.queuePosition();
   }
 
   settingsChanged() {
+    if (!this.visible) return;
     for (const key of this.paletteKeys) this.contentEl.style.removeProperty(key);
     this.contentEl.setCssProps(this.plugin.palette);
     this.paletteKeys = Object.keys(this.plugin.palette);
@@ -154,10 +177,11 @@ export class SensoryMap extends ItemView {
     this.sync();
   }
 
-  sync = debounce(() => { void this.analyze(); }, 220, true);
+  private scheduled = debounce(() => { void this.analyze(); }, 220, true);
+  sync = () => { if (this.visible) this.scheduled(); };
 
   async analyze() {
-    if (!this.active) return;
+    if (!this.active || !this.visible) return;
     if (!this.contentEl.isShown()) {
       this.clearHover();
       this.generation++;
@@ -194,10 +218,10 @@ export class SensoryMap extends ItemView {
     const results = this.plugin.analysis.get(note.editor, doc);
     this.spans = results.spans;
     this.cache = results.cache;
-    const runner = this.plugin.runner;
+    const cancelled = () => generation !== this.generation || !this.visible;
+    const runner = this.plugin.predictor();
     this.status.setText("");
     this.showMessage("Analyzing…");
-    const cancelled = () => generation !== this.generation || Boolean(runner?.closed);
     try {
       await results.fill(runner, cancelled, progress => this.message.setText("Analyzing " + progress + "%…"));
       if (cancelled()) return;
@@ -254,7 +278,7 @@ export class SensoryMap extends ItemView {
   }
 
   queuePosition = () => {
-    if (this.frame || !this.active) return;
+    if (this.frame || !this.active || !this.visible) return;
     this.frame = this.contentEl.win.requestAnimationFrame(() => {
       this.frame = 0;
       if (!this.ready || !this.note || !this.contentEl.isShown()) return;

@@ -14,7 +14,19 @@ const editor = {
   scrollIntoView(range) { this.range = range; },
 };
 
+class IntersectionObserver {
+  constructor(callback) { this.callback = callback; }
+  observe(el) {
+    this.el = el;
+    el.show = value => this.callback([{ isIntersecting: value, intersectionRatio: Number(value) }]);
+    queueMicrotask(() => el.show(el.shown));
+  }
+  disconnect() { this.el.show = () => {}; }
+}
+
 class Element {
+  shown = true;
+  ownerDocument = new EventTarget();
   events = {};
   clientHeight = 400;
   win = { setTimeout, clearTimeout, requestAnimationFrame: () => 1, cancelAnimationFrame() {} };
@@ -65,7 +77,7 @@ class Plugin {
   loadData() { return {}; }
 }
 
-async function setup() {
+async function setup(model = null) {
   const note = new MarkdownView();
   const module = {};
   const obsidian = {
@@ -73,10 +85,10 @@ async function setup() {
     debounce: () => Object.assign(() => {}, { cancel() {} }),
   };
   runInNewContext(readFileSync(new URL("../main.js", import.meta.url), "utf8"), {
-    module, atob, performance, require: name => name === "obsidian" ? obsidian : require(name),
+    module, atob, performance, IntersectionObserver, window: { setTimeout, clearTimeout }, require: name => name === "obsidian" ? obsidian : require(name),
   });
   const plugin = new module.exports();
-  plugin.app = { loadLocalStorage() {}, workspace: {
+  plugin.app = { loadLocalStorage() { return model; }, workspace: {
     on() {}, getMostRecentLeaf: () => note.leaf, getActiveViewOfType: () => note,
     getLeavesOfType: () => [note.leaf],
   } };
@@ -176,4 +188,63 @@ test("ribbon controls work without the sidebar and corner navigation preserves s
   assert.equal(cues.corner, undefined);
   cues.destroy();
   assert.equal(plugin.cues.instances.size, 0);
+});
+
+test("invisible editors skip analysis and resume with the latest text", async () => {
+  const { plugin, cm } = await setup();
+  cm.dom = new Element();
+  cm.dom.shown = false;
+  const cues = plugin.extension.at(-1).create(cm);
+  const settle = () => new Promise(resolve => setTimeout(resolve, 15));
+  await plugin.tab.setControlValue("textButton", true);
+  await plugin.textRibbon.click();
+  await settle();
+  assert.equal(plugin.analysis.entries.has(editor), false);
+  cm.dom.show(true);
+  await settle();
+  assert.ok(cues.result);
+  cm.dom.ownerDocument.hidden = true;
+  cm.dom.ownerDocument.dispatchEvent(new Event("visibilitychange"));
+  const previous = plugin.analysis.entries.get(editor);
+  cm.state = cm.state.update({ changes: { from: 0, insert: "I heard a scream. " } }).state;
+  cues.update({ docChanged: true });
+  await settle();
+  assert.equal(plugin.analysis.entries.get(editor), previous);
+  assert.equal(cues.result, undefined);
+  cm.dom.ownerDocument.hidden = false;
+  cm.dom.ownerDocument.dispatchEvent(new Event("visibilitychange"));
+  await settle();
+  assert.equal(cues.result.doc, cm.state.doc);
+  cues.destroy();
+});
+
+test("sidebar hides during inference and stops before starting another sentence", async () => {
+  const { plugin } = await setup("bge");
+  assert.equal(plugin.model, "bge");
+  assert.equal(plugin.runner, null);
+  assert.equal(plugin.loading, null);
+  const pane = plugin.factory({ app: plugin.app });
+  pane.contentEl.shown = false;
+  await pane.onOpen();
+  await pane.analyze();
+  assert.equal(plugin.analysis.entries.has(editor), false);
+  assert.equal(plugin.editors.listeners.size, 0);
+  let calls = 0;
+  const scores = [0,0,0,1,0,0,0];
+  plugin.runner = { predict() {
+    calls++;
+    if (calls === 1) pane.contentEl.show(false);
+    return Promise.resolve(scores);
+  } };
+  pane.contentEl.show(true);
+  await pane.analyze();
+  assert.equal(calls, 1);
+  assert.equal(pane.ready, false);
+  assert.equal(plugin.editors.listeners.size, 0);
+  pane.contentEl.show(true);
+  await pane.analyze();
+  assert.equal(calls, 2);
+  assert.ok(pane.ready);
+  plugin.runner = null;
+  await pane.onClose();
 });

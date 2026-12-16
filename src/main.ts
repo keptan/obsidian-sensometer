@@ -139,6 +139,10 @@ export default class Sensometer extends ObsidianPlugin {
   palette: Palette = {};
   editors = new Editors();
   maps = new Set<SensoryMap>();
+  private visible = new Set<object>();
+  private idleTimer?: number;
+  private starting?: Promise<void>;
+  private unloaded = false;
 
   async onload() {
     const stored: unknown = await this.loadData();
@@ -156,11 +160,14 @@ export default class Sensometer extends ObsidianPlugin {
     }
     this.sentences.init(this.app);
     this.register(() => {
+      this.unloaded = true;
+      if (this.idleTimer !== undefined) window.clearTimeout(this.idleTimer);
       this.sentences.close();
       this.downloadNotice?.hide();
       this.loading?.close();
       this.runner?.close();
     });
+    if (this.app.loadLocalStorage(modelKey) === "bge") this.model = "bge";
     this.palette = await this.themePalette(this.settings.palette);
     this.registerEditorExtension([...this.editors.extension(), ...this.cues.extension()]);
     this.registerView(MAP_VIEW, leaf => new SensoryMap(leaf, this));
@@ -168,7 +175,6 @@ export default class Sensometer extends ObsidianPlugin {
     this.refreshButtons();
     this.addCommand({ id: "open-map", name: "Open sensory map", callback: () => this.openMap() });
     this.addSettingTab(new SensometerSettings(this.app, this));
-    if (this.app.loadLocalStorage(modelKey) === "bge") void this.chooseModel("bge", false);
   }
 
   refreshButtons() {
@@ -205,15 +211,62 @@ export default class Sensometer extends ObsidianPlugin {
     for (const map of this.maps) map.resetModel();
   }
 
+  setVisible(consumer: object, visible: boolean) {
+    if (visible) this.visible.add(consumer);
+    else this.visible.delete(consumer);
+    this.updateIdleTimer();
+  }
+
+  private updateIdleTimer() {
+    if (this.unloaded) return;
+    if (this.visible.size || !this.runner) {
+      if (this.idleTimer !== undefined) window.clearTimeout(this.idleTimer);
+      this.idleTimer = undefined;
+    } else if (this.idleTimer === undefined) {
+      // Keep the worker warm during brief tab switches.
+      this.idleTimer = window.setTimeout(() => {
+        this.idleTimer = undefined;
+        this.runner?.close();
+        this.runner = null;
+      }, 30_000);
+    }
+  }
+
+  // Results checks the persistent cache before calling predict. A completely
+  // cached note can therefore render without even opening the model database.
+  predictor() {
+    if (this.model === "compact") return null;
+    return {
+      predict: async (text: string) => {
+        if (this.starting) await this.starting;
+        else if (!this.runner) await this.chooseModel("bge", false);
+        if (this.unloaded || !this.visible.size || !this.runner) throw new Error("Analysis stopped");
+        return this.runner.predict(text);
+      },
+    };
+  }
+
   async chooseModel(choice: "compact" | "bge", allowDownload: boolean) {
+    const task = this.switchModel(choice, allowDownload);
+    this.starting = task;
+    try {
+      await task;
+    } finally {
+      if (this.starting === task) this.starting = undefined;
+    }
+  }
+
+  private async switchModel(choice: "compact" | "bge", allowDownload: boolean) {
+    const changed = this.model !== choice;
     this.downloadNotice?.hide();
     this.loading?.close();
     this.loading = null;
-    this.model = choice;
     this.modelMenu?.setValue(choice);
     if (choice === "compact") {
+      this.model = choice;
       this.runner?.close();
       this.runner = null;
+      this.updateIdleTimer();
       this.app.saveLocalStorage(modelKey, null);
       this.refreshModel();
       return;
@@ -231,10 +284,12 @@ export default class Sensometer extends ObsidianPlugin {
       });
       if (runner.closed) return;
       this.runner?.close();
+      this.model = choice;
       this.runner = runner;
       this.loading = null;
       this.app.saveLocalStorage(modelKey, "bge");
-      this.refreshModel();
+      this.updateIdleTimer();
+      if (changed) this.refreshModel();
       if (allowDownload) new Notice("The contextual model is ready.");
     } catch {
       if (runner.closed) return;

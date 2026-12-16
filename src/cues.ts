@@ -1,3 +1,4 @@
+import { watchVisibility } from "./visibility.ts";
 import { editorInfoField } from "obsidian";
 import { StateEffect, type Text } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -96,15 +97,18 @@ class EditorCues {
   timer?: number;
   generation = 0;
   alive = true;
+  visible = false;
+  stopWatching?: () => void;
 
   constructor(view: EditorView, owner: Cues) {
     this.view = view;
     this.owner = owner;
     owner.instances.add(this);
-    this.schedule(0);
+    this.watch();
   }
 
   update(update: ViewUpdate) {
+    if (!this.visible && this.decorations === Decoration.none) return;
     if (update.docChanged) {
       this.decorations = Decoration.none;
       this.removeMaps();
@@ -118,7 +122,25 @@ class EditorCues {
     if (update.geometryChanged || update.viewportChanged) this.measure();
   }
 
+  watch() {
+    const plugin = this.owner.plugin;
+    const { textOn, mapOn } = plugin.settings;
+    if (!textOn && !mapOn) {
+      this.stopWatching?.();
+      this.stopWatching = undefined;
+      this.visible = false;
+      plugin.setVisible(this, false);
+    } else {
+      this.stopWatching ??= watchVisibility(this.view.dom, visible => {
+        this.visible = visible;
+        plugin.setVisible(this, visible);
+        this.refresh();
+      });
+    }
+  }
+
   refresh() {
+    this.watch();
     this.removeMaps();
     this.schedule(0);
     if (this.decorations !== Decoration.none) this.view.dispatch({ effects: changed.of(true) });
@@ -130,7 +152,7 @@ class EditorCues {
     const win = this.view.dom.win;
     win.clearTimeout(this.timer);
     const { textOn, mapOn } = this.owner.plugin.settings;
-    if (!textOn && !mapOn) return;
+    if (!this.visible || (!textOn && !mapOn)) return;
     this.timer = win.setTimeout(() => { void this.analyze(generation); }, delay);
   }
 
@@ -139,13 +161,14 @@ class EditorCues {
     const editor = view.state.field(editorInfoField, false)?.editor;
     if (!editor) return;
     const plugin = this.owner.plugin;
-    const runner = plugin.runner;
+    const cancelled = () => generation !== this.generation || !this.visible || !this.alive;
+    if (cancelled()) return;
+    const runner = plugin.predictor();
     const result = plugin.analysis.get(editor, view.state.doc);
-    const cancelled = () => generation !== this.generation || !this.alive || Boolean(runner?.closed);
     try {
       await result.fill(runner, cancelled);
     } catch {
-      if (!cancelled()) runner?.failed();
+      if (!cancelled()) plugin.runner?.failed();
       return;
     }
     if (cancelled()) return;
@@ -247,6 +270,8 @@ class EditorCues {
 
   destroy() {
     this.alive = false;
+    this.stopWatching?.();
+    this.owner.plugin.setVisible(this, false);
     this.owner.instances.delete(this);
     this.view.dom.win.clearTimeout(this.timer);
     this.removeMaps();
